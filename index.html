@@ -1965,21 +1965,20 @@ document.addEventListener("input",function(e){
 });
 function poFixDup(){
   var all=POL().slice().sort(function(a,b){return a.id-b.id});
-  var seen={},dups=[];
-  all.forEach(function(p){var k=String(p.no||"").trim();if(seen[k])dups.push(p);else seen[k]=1});
+  var parse=function(p){return String(p.no||"").match(/^(.*-)(\d+)\s*$/)};
+  var cnt={};all.forEach(function(p){var k=String(p.no||"").trim();cnt[k]=(cnt[k]||0)+1});
+  var dups=all.filter(function(p){return cnt[String(p.no||"").trim()]>1&&parse(p)});
   if(!dups.length)return toast("Walang duplicate na PO number.");
-  var mx={};
-  all.forEach(function(p){var m=String(p.no||"").match(/^(.*-)(\d+)\s*$/);if(m)mx[m[1]]=Math.max(mx[m[1]]||0,+m[2])});
+  var st=dups.map(parse).sort(function(a,b){return a[1]===b[1]?(+a[2]-+b[2]):a[1].localeCompare(b[1])})[0];
+  var pre=st[1],N=+st[2];
+  var targets=all.filter(function(p){var m=parse(p);return m&&m[1]===pre&&+m[2]>=N});
   var plan=[];
-  dups.forEach(function(p){
-    var m=String(p.no||"").match(/^(.*-)(\d+)\s*$/);if(!m)return;
-    mx[m[1]]=(mx[m[1]]||0)+1;
-    plan.push({p:p,old:p.no,nu:m[1]+String(mx[m[1]]).padStart(3,"0")});
-  });
-  if(!plan.length)return toast("Hindi ma-ayos ang duplicate, check ang PO numbers.");
-  var msg="May duplicate PO number. Ire-renumber ang mga ito:\n\n"+plan.map(function(x){return x.old+"  →  "+x.nu+"   ("+(x.p.supplier||"no supplier")+", "+x.p.date+")"}).join("\n")+"\n\nAng unang PO ng bawat numero ay mananatili. Ang mga na-renumber ay kailangang i-print ulit.";
+  targets.forEach(function(p,i){var nu=pre+String(N+i).padStart(3,"0");if(p.no!==nu)plan.push({p:p,old:p.no,nu:nu,nu2:nu})});
+  if(!plan.length)return toast("Tama na ang pagkakasunod ng PO numbers.");
+  var last=pre+String(N+targets.length-1).padStart(3,"0");
+  var msg="Ire-renumber ang mga PO mula "+pre+String(N).padStart(3,"0")+" hanggang "+last+" ayon sa pagkakagawa, para sunod-sunod at walang uulit:\n\n"+plan.map(function(x){return x.old+"  →  "+x.nu+"   ("+(x.p.supplier||"no supplier")+", "+x.p.date+")"}).join("\n")+"\n\nAng mga na-renumber ay kailangang i-print ulit.";
   if(!confirm(msg))return;
-  plan.forEach(function(x){x.p.no=x.nu});
+  targets.forEach(function(p,i){p.no=pre+String(N+i).padStart(3,"0")});
   POS(all);
   toast(plan.length+" PO renumbered");
   if(cur=="po")poView();
